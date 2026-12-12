@@ -1,0 +1,29 @@
+[
+  { "id": "tab_g6", "type": "ui_tab", "name": "Group 6 Smart Lighting", "icon": "dashboard" },
+  { "id": "grp_live", "type": "ui_group", "name": "Live Telemetry & Alerts", "tab": "tab_g6", "order": 1, "width": "6" },
+  { "id": "grp_ctrl", "type": "ui_group", "name": "Remote Setpoint & History", "tab": "tab_g6", "order": 2, "width": "6" },
+  { "id": "mqtt_brk", "type": "mqtt-broker", "name": "Group6 Broker", "broker": "broker.hivemq.com", "port": "1883", "usetls": false },
+  {
+    "id": "mqtt_in_tel", "type": "mqtt in", "name": "Telemetry Sub", "topic": "group6/lighting/telemetry",
+    "qos": "0", "datatype": "json", "broker": "mqtt_brk", "wires": [["fn_split"]]
+  },
+  {
+    "id": "fn_split", "type": "function", "name": "Extract Values",
+    "func": "return [\n  { payload: msg.payload.temp_c, topic: 'Temp (C)' },\n  { payload: msg.payload.lux, topic: 'Lux' },\n  { payload: msg.payload.state + ' (Relay: ' + msg.payload.relay + ')' }\n];",
+    "outputs": 3, "wires": [["ui_gauge_t", "ui_chart"], ["ui_gauge_l"], ["ui_text_st"]]
+  },
+  { "id": "ui_gauge_t", "type": "ui_gauge", "group": "grp_live", "name": "Zone Temp", "label": "Zone Temp", "format": "{{value}} °C", "min": 15, "max": 45, "wires": [] },
+  { "id": "ui_gauge_l", "type": "ui_gauge", "group": "grp_live", "name": "Illuminance", "label": "Light", "format": "{{value}} lux", "min": 0, "max": 1000, "wires": [] },
+  { "id": "ui_text_st", "type": "ui_text", "group": "grp_live", "name": "FSM State", "label": "System State", "format": "{{msg.payload}}", "wires": [] },
+  { "id": "ui_chart", "type": "ui_chart", "group": "grp_ctrl", "name": "Temp History", "label": "Temperature History", "chartType": "line", "ymin": "15", "ymax": "45", "wires": [] },
+  {
+    "id": "ui_slider_sp", "type": "ui_slider", "group": "grp_ctrl", "name": "Remote Setpoint",
+    "label": "Temp Threshold (24-36C)", "min": 24, "max": 36, "step": 1, "wires": [["mqtt_out_sp"]]
+  },
+  { "id": "mqtt_out_sp", "type": "mqtt out", "name": "Publish Setpoint", "topic": "group6/lighting/setpoint", "qos": "0", "retain": "false", "broker": "mqtt_brk", "wires": [] },
+  {
+    "id": "mqtt_in_al", "type": "mqtt in", "name": "Alert Sub", "topic": "group6/lighting/alert",
+    "qos": "0", "datatype": "utf8", "broker": "mqtt_brk", "wires": [["ui_toast_al"]]
+  },
+  { "id": "ui_toast_al", "type": "ui_toast", "position": "top right", "displayTime": "5", "highlight": "red", "outputs": 0, "ok": "OK", "name": "Fault Alert" }
+]
